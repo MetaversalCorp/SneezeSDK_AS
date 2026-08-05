@@ -1,0 +1,5 @@
+node_modules/
+build/
+examples/**/wasm/*.wat
+examples/**/wasm/*.js
+examples/**/wasm/*.d.ts

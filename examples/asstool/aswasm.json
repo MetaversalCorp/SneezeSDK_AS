@@ -1,0 +1,10 @@
+{
+   "Container": "example-aswasm",
+   "Services": [],
+   "Modules": [
+      { "sUrl": "wasm/module_as.wasm" }
+   ],
+   "Data": {
+
+   }
+}

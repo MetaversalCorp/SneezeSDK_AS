@@ -1,0 +1,39 @@
+{
+   "name": "sneeze",
+   "version": "0.1.0",
+   "description": "Guest-side SDK for Sneeze WASM modules (the single-Call ABI), in AssemblyScript.",
+   "author": "Help <help@rp1.com>",
+   "license": "Apache-2.0",
+   "repository": "https://github.com/MetaversalCorp/SneezeSDK_AS.git",
+   "type": "module",
+   "ascMain": "assembly/index.ts",
+   "exports":
+   {
+      ".":
+      {
+         "assemblyscript": "./assembly/index.ts",
+         "default": "./assembly/index.ts"
+      },
+      "./assembly/*": "./assembly/*"
+   },
+   "files":
+   [
+      "assembly",
+      "asconfig.json",
+      "LICENSE",
+      "README.md"
+   ],
+   "scripts":
+   {
+      "build:debug": "asc assembly/index.ts --config asconfig.json --target debug",
+      "build:release": "asc assembly/index.ts --config asconfig.json --target release",
+      "build": "npm run build:release",
+      "build:test": "asc test/assembly/index.ts --config asconfig.json --target test",
+      "build:astool": "asc examples/astool/src/module.ts --config asconfig.json --target astool",
+      "test": "npm run build:test && node test/host.mjs"
+   },
+   "devDependencies":
+   {
+      "assemblyscript": "^0.27.0"
+   }
+}

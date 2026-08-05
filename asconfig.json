@@ -1,0 +1,45 @@
+{
+   "targets":
+   {
+      "debug":
+      {
+         "outFile": "build/sneeze.debug.wasm",
+         "textFile": "build/sneeze.debug.wat",
+         "sourceMap": true,
+         "debug": true
+      },
+      "release":
+      {
+         "outFile": "build/sneeze.wasm",
+         "textFile": "build/sneeze.wat",
+         "optimizeLevel": 3,
+         "shrinkLevel": 0,
+         "converge": false,
+         "noAssert": false
+      },
+      "test":
+      {
+         "outFile": "build/test.wasm",
+         "textFile": "build/test.wat",
+         "debug": true
+      },
+      "astool":
+      {
+         "outFile": "examples/astool/wasm/module_as.wasm",
+         "textFile": "examples/astool/wasm/module_as.wat",
+         "optimizeLevel": 3,
+         "shrinkLevel": 0,
+         "converge": false,
+         "noAssert": false
+      }
+   },
+   "options":
+   {
+      "bindings": "raw",
+      "exportRuntime": false,
+      "use":
+      [
+         "abort="
+      ]
+   }
+}

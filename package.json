@@ -29,7 +29,7 @@
       "build:release": "asc assembly/index.ts --config asconfig.json --target release",
       "build": "npm run build:release",
       "build:test": "asc test/assembly/index.ts --config asconfig.json --target test",
-      "build:astool": "asc examples/astool/src/module.ts --config asconfig.json --target astool",
+      "build:as_stool": "asc examples/as_stool/src/module.ts --config asconfig.json --target as_stool",
       "test": "npm run build:test && node test/host.mjs"
    },
    "devDependencies":

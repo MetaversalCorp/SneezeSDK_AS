@@ -3,6 +3,7 @@ build/
 examples/**/wasm/*.wat
 examples/**/wasm/*.js
 examples/**/wasm/*.d.ts
+examples/**/wasm/*.wasm
 
 package-lock.json
 .vs/

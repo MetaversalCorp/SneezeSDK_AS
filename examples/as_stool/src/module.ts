@@ -18,7 +18,7 @@
 
 import * as SNEEZE from "../../../assembly/index";
 
-class ASTOOL extends SNEEZE.INSTANCE
+class AS_STOOL extends SNEEZE.INSTANCE
 {
    Init () : void
    {
@@ -50,7 +50,7 @@ class ASTOOL extends SNEEZE.INSTANCE
    }
 }
 
-SNEEZE.Instance_Register (new ASTOOL ());
+SNEEZE.Instance_Register (new AS_STOOL ());
 
 export function Init     ()                                          : void { SNEEZE.Init (); }
 export function Open     (twFabricIx: u64, nOffset: i32, nSize: i32) : void { SNEEZE.Open (twFabricIx, nOffset, nSize); }

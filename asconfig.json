@@ -23,10 +23,10 @@
          "textFile": "build/test.wat",
          "debug": true
       },
-      "astool":
+      "as_stool":
       {
-         "outFile": "examples/astool/wasm/module_as.wasm",
-         "textFile": "examples/astool/wasm/module_as.wat",
+         "outFile": "examples/as_stool/wasm/module_as.wasm",
+         "textFile": "examples/as_stool/wasm/module_as.wat",
          "optimizeLevel": 3,
          "shrinkLevel": 0,
          "converge": false,

@@ -18,14 +18,69 @@ assembly/
 +-- index.ts         the INSTANCE lifecycle, Alloc / Free / Notify, registration
 ```
 
-## The as_stool example
+---
 
-`examples/as_stool` is the AssemblyScript version of the "single stool" fabric: a
+## Documentation
+
+This README covers building guest modules with this SDK. Two other bodies of
+documentation exist:
+
+- **The ABI header** -- `sneeze_abi.h` in the sibling `SneezeSDK` repository is
+  the single source of truth for the wire format. This repo mirrors it in
+  `assembly/abi.ts`.
+- **The curated reference manual (wiki)** -- the newcomer-facing manual (overview,
+  architecture, per-subsystem systems pages, per-class API, and guides) is
+  maintained in a separate repository, `MetaversalCorp/SneezeDoc`.
+
+---
+
+## Prerequisites
+
+You need the following installed before building. Open a terminal and check each one:
+
+| Tool | Purpose | Check command | Minimum version |
+|------|---------|---------------|-----------------|
+| **Git** | Clones this repo | `git --version` | any |
+| **Node.js** | Runs `npm` and `npx`; installs the AssemblyScript compiler (`asc`) as a dev dependency | `node --version` | 18.x LTS or newer (20+ recommended) |
+
+`npm` ships with Node.js. After `npm install` at the repo root, `npx asc` runs the
+compiler pinned in `package.json` without a global install.
+
+If both commands print a version number, skip ahead to [Compiling it](#compiling-it).
+Otherwise, install what's missing:
+
+---
+
+### Git
+
+- **Windows:** Download from [git-scm.com](https://git-scm.com/). Accept defaults. When asked about PATH, choose "Git from the command line and also from 3rd-party software."
+- **Linux:** `sudo apt install git` (Debian/Ubuntu) or `sudo dnf install git` (Fedora)
+- **macOS:** `xcode-select --install`
+
+---
+
+### Node.js
+
+Node.js is a build-time requirement only -- no JavaScript runs inside the guest
+module at runtime; `asc` compiles your TypeScript-syntax sources to WebAssembly.
+
+- **Windows:** Download the LTS installer from [nodejs.org](https://nodejs.org/). Accept defaults (npm is included). Or: `winget install OpenJS.NodeJS.LTS`
+- **Linux:** [nodejs.org](https://nodejs.org/) packages, or `sudo apt install nodejs npm` (Debian/Ubuntu) / `sudo dnf install nodejs npm` (Fedora). Prefer an LTS version if your distro's package is older than 18.
+- **macOS:** Download from [nodejs.org](https://nodejs.org/) or `brew install node`
+
+After installing, close and reopen your terminal so `node` and `npm` are on your
+PATH. From the repo root, run `npm install` once to fetch `assemblyscript`.
+
+---
+
+## The astool example
+
+`examples/astool` is the AssemblyScript version of the "single stool" fabric: a
 spatial fabric that puts one 3D model on screen. It is the smallest complete
 example - a guest module, its manifest, and the model it draws.
 
 ```
-examples/as_stool/
+examples/astool/
 +-- aswasm.json           the spatial fabric (the scene, as data)
 +-- src/module.ts         the guest module source
 +-- wasm/module_as.wasm   the compiled module (build output)
@@ -42,7 +97,7 @@ fabric's root node, and doubles its scale:
 ```ts
 import * as SNEEZE from "../../../assembly/index";
 
-class as_stool extends SNEEZE.INSTANCE
+class ASTOOL extends SNEEZE.INSTANCE
 {
    Open (pFabric: SNEEZE.FABRIC) : void
    {
@@ -62,7 +117,7 @@ class as_stool extends SNEEZE.INSTANCE
    }
 }
 
-SNEEZE.Instance_Register (new as_stool ());
+SNEEZE.Instance_Register (new ASTOOL ());
 ```
 
 ### Declaring the exports
@@ -72,7 +127,7 @@ SDK and implement `Instance_Open` (or `INSTANCE::Open`) without writing exports.
 AssemblyScript has no macro, and only the entry file's own exports become
 WebAssembly exports, so the guest forwards each ABI name by hand - one line of
 body each, routed into the SDK. The block is fixed: copy it as-is from
-`examples/as_stool/src/module.ts`:
+`examples/astool/src/module.ts`:
 
 ```ts
 export function Init     ()                                          : void { SNEEZE.Init (); }
@@ -110,49 +165,49 @@ fabric, so `Stool.glb` sits under `assets/` beside `aswasm.json`.
 
 ## Compiling it
 
-You need [Node.js](https://nodejs.org) (so `npm` and `npx` are on `PATH`) and a
-one-time `npm install` at the repo root to pull in the `assemblyscript`
-compiler. The example is built together with the SDK sources into one standalone
-WASM module: the entry is `examples/as_stool/src/module.ts`, which imports
+Prerequisites must be in place (see [Prerequisites](#prerequisites)). Run
+`npm install` at the repo root once to pull in the `assemblyscript` compiler.
+The example is built together with the SDK sources into one standalone WASM
+module: the entry is `examples/astool/src/module.ts`, which imports
 `assembly/index.ts` and everything it pulls in.
 
 From the repo root (`SneezeSDK_AS`), the same npm script works on every platform:
 
 ```sh
 npm install
-npm run build:as_stool
+npm run build:astool
 ```
 
-That writes `examples/as_stool/wasm/module_as.wasm` using the `as_stool` target in
+That writes `examples/astool/wasm/module_as.wasm` using the `astool` target in
 `asconfig.json` (release `-O3`, `--use abort=`).
 
-To run the compiler yourself from `examples/as_stool`, `asc` is the same on every
+To run the compiler yourself from `examples/astool`, `asc` is the same on every
 platform; only the shell's line-continuation character differs (`^` on Windows
 `cmd`, `\` on macOS/Linux). In PowerShell, use one line (or `` ` `` at the end
 of each line); `^` does not continue lines.
 
-Windows (PowerShell, from `examples/as_stool`):
+Windows (PowerShell, from `examples/astool`):
 
 ```powershell
 if (-not (Test-Path wasm)) { New-Item -ItemType Directory wasm | Out-Null }
-npx asc src/module.ts --config ../../asconfig.json --target as_stool
+npx asc src/module.ts --config ../../asconfig.json --target astool
 ```
 
-Windows (`cmd`, from `examples\as_stool`):
+Windows (`cmd`, from `examples\astool`):
 
 ```bat
 if not exist wasm mkdir wasm
-npx asc src\module.ts --config ..\..\asconfig.json --target as_stool
+npx asc src\module.ts --config ..\..\asconfig.json --target astool
 ```
 
-macOS / Linux (`bash`, from `examples/as_stool`):
+macOS / Linux (`bash`, from `examples/astool`):
 
 ```bash
 mkdir -p wasm
-npx asc src/module.ts --config ../../asconfig.json --target as_stool
+npx asc src/module.ts --config ../../asconfig.json --target astool
 ```
 
-All three invoke the same `as_stool` target and write `wasm/module_as.wasm`. Key
+All three invoke the same `astool` target and write `wasm/module_as.wasm`. Key
 settings (in `asconfig.json` or on the command line):
 
 - `--use abort=` is required. Without it, AssemblyScript emits an `env.abort`
@@ -164,7 +219,7 @@ settings (in `asconfig.json` or on the command line):
 
 The result imports only `Sneeze.Call` and exports `Alloc`, `Free`, `Notify`,
 `Init`, `Open`, `Close`, and `Shutdown`, plus `memory`. Inspect it with a WASM
-disassembler (for example `wasm-objdump -x examples/as_stool/wasm/module_as.wasm`)
+disassembler (for example `wasm-objdump -x examples/astool/wasm/module_as.wasm`)
 to confirm.
 
 ## Running it

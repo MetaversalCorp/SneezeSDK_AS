@@ -6,34 +6,6 @@ ergonomic TypeScript-syntax binding over the canonical ABI (`sneeze_abi.h`),
 mirroring the Rust SDK class for class, alongside the C (`SneezeSDK_C`), C++
 (`SneezeSDK_CPP`), and C# (`SneezeSDK_CS`) ports.
 
-```
-assembly/
-+-- abi.ts           the ABI mirror: wType / wMethod numbers, enums, OBJECTIX
-+-- ffi.ts           the one host import (Sneeze.Call) and the packet writer
-+-- json.ts          a dependency-free JSON reader for the Open snapshot
-+-- mapobject.ts     the 528-byte map-object wire struct and its builder
-+-- objects.ts       FABRIC, CONSOLE, STORAGE, DATA, SCENE, NODE, CHRONO, ...
-+-- moment.ts        the 44-byte MOMENT wall-clock struct
-+-- snapshot.ts      the typed snapshot views and the snapshot parser
-+-- index.ts         the INSTANCE lifecycle, Alloc / Free / Notify, registration
-```
-
----
-
-## Documentation
-
-This README covers building guest modules with this SDK. Two other bodies of
-documentation exist:
-
-- **The ABI header** -- `sneeze_abi.h` in the sibling `SneezeSDK` repository is
-  the single source of truth for the wire format. This repo mirrors it in
-  `assembly/abi.ts`.
-- **The curated reference manual (wiki)** -- the newcomer-facing manual (overview,
-  architecture, per-subsystem systems pages, per-class API, and guides) is
-  maintained in a separate repository, `MetaversalCorp/SneezeDoc`.
-
----
-
 ## Prerequisites
 
 You need the following installed before building. Open a terminal and check each one:
@@ -72,6 +44,35 @@ After installing, close and reopen your terminal so `node` and `npm` are on your
 PATH. From the repo root, run `npm install` once to fetch `assemblyscript`.
 
 ---
+
+```
+assembly/
++-- abi.ts           the ABI mirror: wType / wMethod numbers, enums, OBJECTIX
++-- ffi.ts           the one host import (Sneeze.Call) and the packet writer
++-- json.ts          a dependency-free JSON reader for the Open snapshot
++-- mapobject.ts     the 528-byte map-object wire struct and its builder
++-- objects.ts       FABRIC, CONSOLE, STORAGE, DATA, SCENE, NODE, CHRONO, ...
++-- moment.ts        the 44-byte MOMENT wall-clock struct
++-- snapshot.ts      the typed snapshot views and the snapshot parser
++-- index.ts         the INSTANCE lifecycle, Alloc / Free / Notify, registration
+```
+
+---
+
+## Documentation
+
+This README covers building guest modules with this SDK. Two other bodies of
+documentation exist:
+
+- **The ABI header** -- `sneeze_abi.h` in the sibling `SneezeSDK` repository is
+  the single source of truth for the wire format. This repo mirrors it in
+  `assembly/abi.ts`.
+- **The curated reference manual (wiki)** -- the newcomer-facing manual (overview,
+  architecture, per-subsystem systems pages, per-class API, and guides) is
+  maintained in a separate repository, `MetaversalCorp/SneezeDoc`.
+
+---
+
 
 ## The astool example
 

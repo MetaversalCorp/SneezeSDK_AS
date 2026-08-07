@@ -17,6 +17,7 @@ assembly/
 +-- snapshot.ts      the typed snapshot views and the snapshot parser
 +-- index.ts         the INSTANCE lifecycle, Alloc / Free / Notify, registration
 ```
+---
 
 ## Prerequisites
 

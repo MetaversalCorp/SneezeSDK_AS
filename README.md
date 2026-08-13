@@ -73,14 +73,14 @@ documentation exist:
 ---
 
 
-## The astool example
+## The as_stool example
 
-`examples/astool` is the AssemblyScript version of the "single stool" fabric: a
+`examples/as_stool` is the AssemblyScript version of the "single stool" fabric: a
 spatial fabric that puts one 3D model on screen. It is the smallest complete
 example - a guest module, its manifest, and the model it draws.
 
 ```
-examples/astool/
+examples/as_stool/
 +-- aswasm.json           the spatial fabric (the scene, as data)
 +-- src/module.ts         the guest module source
 +-- wasm/module_as.wasm   the compiled module (build output)
@@ -97,7 +97,7 @@ fabric's root node, and doubles its scale:
 ```ts
 import * as SNEEZE from "../../../assembly/index";
 
-class ASTOOL extends SNEEZE.INSTANCE
+class as_stool extends SNEEZE.INSTANCE
 {
    Open (pFabric: SNEEZE.FABRIC) : void
    {
@@ -117,7 +117,7 @@ class ASTOOL extends SNEEZE.INSTANCE
    }
 }
 
-SNEEZE.Instance_Register (new ASTOOL ());
+SNEEZE.Instance_Register (new as_stool ());
 ```
 
 ### Declaring the exports
@@ -127,7 +127,7 @@ SDK and implement `Instance_Open` (or `INSTANCE::Open`) without writing exports.
 AssemblyScript has no macro, and only the entry file's own exports become
 WebAssembly exports, so the guest forwards each ABI name by hand - one line of
 body each, routed into the SDK. The block is fixed: copy it as-is from
-`examples/astool/src/module.ts`:
+`examples/as_stool/src/module.ts`:
 
 ```ts
 export function Init     ()                                          : void { SNEEZE.Init (); }
@@ -168,46 +168,46 @@ fabric, so `Stool.glb` sits under `assets/` beside `aswasm.json`.
 Prerequisites must be in place (see [Prerequisites](#prerequisites)). Run
 `npm install` at the repo root once to pull in the `assemblyscript` compiler.
 The example is built together with the SDK sources into one standalone WASM
-module: the entry is `examples/astool/src/module.ts`, which imports
+module: the entry is `examples/as_stool/src/module.ts`, which imports
 `assembly/index.ts` and everything it pulls in.
 
 From the repo root (`SneezeSDK_AS`), the same npm script works on every platform:
 
 ```sh
 npm install
-npm run build:astool
+npm run build:as_stool
 ```
 
-That writes `examples/astool/wasm/module_as.wasm` using the `astool` target in
+That writes `examples/as_stool/wasm/module_as.wasm` using the `as_stool` target in
 `asconfig.json` (release `-O3`, `--use abort=`).
 
-To run the compiler yourself from `examples/astool`, `asc` is the same on every
+To run the compiler yourself from `examples/as_stool`, `asc` is the same on every
 platform; only the shell's line-continuation character differs (`^` on Windows
 `cmd`, `\` on macOS/Linux). In PowerShell, use one line (or `` ` `` at the end
 of each line); `^` does not continue lines.
 
-Windows (PowerShell, from `examples/astool`):
+Windows (PowerShell, from `examples/as_stool`):
 
 ```powershell
 if (-not (Test-Path wasm)) { New-Item -ItemType Directory wasm | Out-Null }
-npx asc src/module.ts --config ../../asconfig.json --target astool
+npx asc src/module.ts --config ../../asconfig.json --target as_stool
 ```
 
-Windows (`cmd`, from `examples\astool`):
+Windows (`cmd`, from `examples\as_stool`):
 
 ```bat
 if not exist wasm mkdir wasm
-npx asc src\module.ts --config ..\..\asconfig.json --target astool
+npx asc src\module.ts --config ..\..\asconfig.json --target as_stool
 ```
 
-macOS / Linux (`bash`, from `examples/astool`):
+macOS / Linux (`bash`, from `examples/as_stool`):
 
 ```bash
 mkdir -p wasm
-npx asc src/module.ts --config ../../asconfig.json --target astool
+npx asc src/module.ts --config ../../asconfig.json --target as_stool
 ```
 
-All three invoke the same `astool` target and write `wasm/module_as.wasm`. Key
+All three invoke the same `as_stool` target and write `wasm/module_as.wasm`. Key
 settings (in `asconfig.json` or on the command line):
 
 - `--use abort=` is required. Without it, AssemblyScript emits an `env.abort`
@@ -219,7 +219,7 @@ settings (in `asconfig.json` or on the command line):
 
 The result imports only `Sneeze.Call` and exports `Alloc`, `Free`, `Notify`,
 `Init`, `Open`, `Close`, and `Shutdown`, plus `memory`. Inspect it with a WASM
-disassembler (for example `wasm-objdump -x examples/astool/wasm/module_as.wasm`)
+disassembler (for example `wasm-objdump -x examples/as_stool/wasm/module_as.wasm`)
 to confirm.
 
 ## Running it

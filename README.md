@@ -1,22 +1,55 @@
-# SneezeSDK_AS
+# SneezeSDK_AS - Guest AssemblyScript SDK for Sneeze WASM Modules
 
-Sneeze AssemblyScript API - the guest-side AssemblyScript SDK for Sneeze WASM
-modules, built with [AssemblyScript](https://www.assemblyscript.org). It is the
-ergonomic TypeScript-syntax binding over the canonical ABI (`sneeze_abi.h`),
-mirroring the Rust SDK class for class, alongside the C (`SneezeSDK_C`), C++
-(`SneezeSDK_CPP`), and C# (`SneezeSDK_CS`) ports.
+SneezeSDK_AS is the guest-side AssemblyScript binding for writing WebAssembly
+modules that run inside the Open Metaverse Browser, developed by the Open
+Metaverse Browser Initiative (OMBI), a project under the Metaverse Standards
+Forum. It layers an ergonomic, typed object model over the canonical ABI
+(`sneeze_abi.h`), mirroring the Rust, C, C++, and C# SDKs class for class.
 
-```
-assembly/
-+-- abi.ts           the ABI mirror: wType / wMethod numbers, enums, OBJECTIX
-+-- ffi.ts           the one host import (Sneeze.Call) and the packet writer
-+-- json.ts          a dependency-free JSON reader for the Open snapshot
-+-- mapobject.ts     the 528-byte map-object wire struct and its builder
-+-- objects.ts       FABRIC, CONSOLE, STORAGE, DATA, SCENE, NODE, CHRONO, ...
-+-- moment.ts        the 44-byte MOMENT wall-clock struct
-+-- snapshot.ts      the typed snapshot views and the snapshot parser
-+-- index.ts         the INSTANCE lifecycle, Alloc / Free / Notify, registration
-```
+A guest module talks to the engine through exactly **one host import**
+(`Sneeze.Call`) and **seven exports** (`Alloc`, `Free`, `Notify`, `Init`, `Open`,
+`Close`, `Shutdown`). AssemblyScript has no macro for those exports: your module
+entry file forwards each name by hand into the SDK, which routes each lifecycle
+event to your `INSTANCE` hook.
+
+The object model is rooted at a **`FABRIC`**. The engine hands your `Open` a
+`FABRIC` handle for that fabric's lifetime. From it you reach the singleton
+subsystems (`Console`, `Storage`, `Data`), the node-tree API (`Scene`), the
+clock (`Chrono`, `Performance`, `Timer`), and the immutable Open snapshot
+(`Location`, `Resource`, `Container`, `Signature`, `Agent`, `Services`,
+`Modules`). Nodes are many per fabric, so a `NODE` carries its own composed
+index and is mutated by it. Builders are `SNEEZE_ABI_MAPOBJECT` instances filled
+with fluent setters and then handed to `Scene.Node_Root` / `Scene.Node_Open`.
+
+Building a module conceptually has one phase: **compile the SDK sources plus your
+module source into a single standalone `.wasm`** with the AssemblyScript compiler
+(`asc`). There is no CMake, no dependency tree beyond `npm install`, and no static
+library. The ABI constants in `assembly/abi.ts` mirror the sibling **SneezeSDK**
+header and must stay in lockstep with it.
+
+The build output is **platform independent**. One `.wasm` file runs on Windows,
+macOS, and Linux hosts, so you do not produce per-platform artifacts.
+
+---
+
+## Documentation
+
+This README covers building and the full AssemblyScript API surface. Two other
+bodies of documentation exist:
+
+- **The SDK reference docs** - the cross-language API manual lives in the sibling
+  **SneezeSDK** repository under `docs/`. Start at `docs/README.md`, then
+  `docs/incorporating-the-abi.md` (how a guest SDK consumes the ABI header), and
+  `docs/api/*.md` - one page per class (`CONSOLE`, `STORAGE`, `DATA`, `SERVICE`,
+  `MAPOBJECT`, `FABRIC`, `NODE`, `MOMENT`, `CHRONO`, `PERFORMANCE`, `TIMER`,
+  `INSTANCE`, `SNAPSHOT`, `LOCATION`, `RESOURCE`, `CONTAINER`, `SIGNATURE`,
+  `AGENT`, `MODULE`, `SCENE`). That manual carries the semantics; this README
+  lists the AssemblyScript spelling of every call.
+- **The canonical ABI** - `sneeze_abi.h` in the **SneezeSDK** repository is the
+  contract between guest and host. Every constant, enum, and wire struct this SDK
+  exposes comes from there via `assembly/abi.ts`. The ABI wins if this README ever
+  drifts.
+
 ---
 
 ## Prerequisites
@@ -25,14 +58,22 @@ You need the following installed before building. Open a terminal and check each
 
 | Tool | Purpose | Check command | Minimum version |
 |------|---------|---------------|-----------------|
-| **Git** | Clones this repo | `git --version` | any |
-| **Node.js** | Runs `npm` and `npx`; installs the AssemblyScript compiler (`asc`) as a dev dependency | `node --version` | 18.x LTS or newer (20+ recommended) |
+| **Git** | Clones this repo and the sibling ABI repo | `git --version` | any |
+| **Node.js** | Runs `npm` and `npx`; installs `asc` as a dev dependency | `node --version` | 18.x LTS or newer (20+ recommended) |
+| **SneezeSDK** (sibling clone) ^1 | Keeps `assembly/abi.ts` in sync with `sneeze_abi.h` | `test -f ../SneezeSDK/include/sneeze_abi.h` (Linux/macOS) or `dir ..\SneezeSDK\include\sneeze_abi.h` (Windows) | same `main` revision as this repo |
 
-`npm` ships with Node.js. After `npm install` at the repo root, `npx asc` runs the
-compiler pinned in `package.json` without a global install.
+^1 This repository **vendors the ABI mirror** in `assembly/abi.ts` and does not
+`#include` the header at compile time. You can build with only this clone, but you
+still want the sibling **SneezeSDK** checkout when updating constants or
+verifying drift - see [Keeping the ABI in sync](#keeping-the-abi-in-sync).
 
-If both commands print a version number, skip ahead to [Compiling it](#compiling-it).
-Otherwise, install what's missing:
+`npm` ships with Node.js. **`npm install` must run once at the repo root** before
+`npx asc` can find the compiler (`node_modules/.bin/asc`). Running `npx asc`
+from `examples/as_stool` without that step fails with `could not determine
+executable to run`.
+
+If all checks print a version number, skip ahead to [Quick Start](#quick-start).
+Otherwise, install what is missing:
 
 ---
 
@@ -46,32 +87,149 @@ Otherwise, install what's missing:
 
 ### Node.js
 
-Node.js is a build-time requirement only -- no JavaScript runs inside the guest
-module at runtime; `asc` compiles your TypeScript-syntax sources to WebAssembly.
+Node.js is a **build-time** requirement only - no JavaScript runs inside the
+guest module at runtime; `asc` compiles your TypeScript-syntax sources to
+WebAssembly.
 
 - **Windows:** Download the LTS installer from [nodejs.org](https://nodejs.org/). Accept defaults (npm is included). Or: `winget install OpenJS.NodeJS.LTS`
-- **Linux:** [nodejs.org](https://nodejs.org/) packages, or `sudo apt install nodejs npm` (Debian/Ubuntu) / `sudo dnf install nodejs npm` (Fedora). Prefer an LTS version if your distro's package is older than 18.
+- **Linux:** [nodejs.org](https://nodejs.org/) packages, or `sudo apt install nodejs npm` (Debian/Ubuntu) / `sudo dnf install nodejs npm` (Fedora). Prefer an LTS release if your distro's package is older than 18.
 - **macOS:** Download from [nodejs.org](https://nodejs.org/) or `brew install node`
 
 After installing, close and reopen your terminal so `node` and `npm` are on your
-PATH. From the repo root, run `npm install` once to fetch `assemblyscript`.
+PATH. From the **repo root**, run `npm install` once to fetch `assemblyscript`.
 
 ---
 
-## Documentation
+### SneezeSDK (ABI header)
 
-This README covers building guest modules with this SDK. Two other bodies of
-documentation exist:
+The wire contract lives in a **separate repository**. Clone **SneezeSDK** beside
+this tree (same parent directory), never inside it:
 
-- **The ABI header** -- `sneeze_abi.h` in the sibling `SneezeSDK` repository is
-  the single source of truth for the wire format. This repo mirrors it in
-  `assembly/abi.ts`.
-- **The curated reference manual (wiki)** -- the newcomer-facing manual (overview,
-  architecture, per-subsystem systems pages, per-class API, and guides) is
-  maintained in a separate repository, `MetaversalCorp/SneezeDoc`.
+```
+<parent>/                     wherever you keep your clones (any path, any name)
++-- SneezeSDK/                canonical ABI
+|   +-- include/
+|       +-- sneeze_abi.h      <-- the source of truth
++-- SneezeSDK_AS/             this repo
+    +-- assembly/
+    |   +-- abi.ts            <-- mirrors sneeze_abi.h in lockstep
+    +-- examples/as_stool/    <-- run asc from here (after npm install at root)
+```
+
+Clone it once (from any directory that will become `<parent>`):
+
+```bash
+cd <parent>
+git clone https://github.com/MetaversalCorp/SneezeSDK.git SneezeSDK
+```
+
+Keep **SneezeSDK** and **SneezeSDK_AS** on the **same branch** (normally `main`).
+The ABI and this SDK move together - see [Keeping the ABI in sync](#keeping-the-abi-in-sync).
 
 ---
 
+## Quick Start
+
+Run **`npm install` at the repo root first** - that installs `asc` into
+`node_modules/.bin/`. Then build the example. The direct `asc` commands below
+must run **from `examples/as_stool`** - paths in `asconfig.json` are relative to
+the repo root, but `npx` resolves the compiler from the root's `node_modules`.
+
+`asc` is identical on every platform; only the shell's line-continuation
+character differs (`^` in Windows `cmd`, `` ` `` in PowerShell, `\` in bash).
+The single-line forms below sidestep that entirely.
+
+### Windows (PowerShell)
+
+```powershell
+cd <path-to-SneezeSDK_AS>
+npm install
+cd examples\as_stool
+New-Item -ItemType Directory -Force wasm | Out-Null
+npx asc src/module.ts --config ../../asconfig.json --target as_stool
+```
+
+### Windows (`cmd`)
+
+```bat
+cd <path-to-SneezeSDK_AS>
+npm install
+cd examples\as_stool
+if not exist wasm mkdir wasm
+npx asc src\module.ts --config ..\..\asconfig.json --target as_stool
+```
+
+### macOS / Linux (`bash`)
+
+```bash
+cd <path-to-SneezeSDK_AS>
+npm install
+cd examples/as_stool
+mkdir -p wasm
+npx asc src/module.ts --config ../../asconfig.json --target as_stool
+```
+
+All three write the same artifact: **`examples/as_stool/wasm/module_as.wasm`**.
+macOS and Linux do not need separate builds - WebAssembly is platform neutral.
+
+On macOS and Linux use **forward slashes** in paths (`src/module.ts`, not
+`src\module.ts`). Backslashes are Windows-only.
+
+### The npm script (optional)
+
+From the repo root, after `npm install`:
+
+```bash
+npm run build:as_stool
+```
+
+This invokes the same `as_stool` target in `asconfig.json` and writes the same
+`examples/as_stool/wasm/module_as.wasm`. It is a convenience wrapper around the
+`asc` command above.
+
+### Build flags
+
+The `as_stool` target in `asconfig.json` sets these options (you can pass them on
+the command line instead when not using `--config`):
+
+| Flag / setting | Why it is there |
+|----------------|-----------------|
+| `--config ../../asconfig.json --target as_stool` | Output path, `-O3`, and shared options in one place |
+| `--use abort=` | Required. Without it, `asc` emits an `env.abort` import; the engine supplies only `Sneeze.Call` and instantiation fails |
+| `--bindings raw` | Keeps the seven lifecycle names as plain wasm exports (not JavaScript bindings) |
+| `--optimizeLevel 3` | Optimize for size/speed - guest modules are fetched over the network |
+| `--exportRuntime false` | Keeps the module lean; the SDK manages its own allocations |
+
+---
+
+## Verifying the Build
+
+A correct module imports **exactly one** non-runtime symbol and exports **seven**.
+Inspect it with any WebAssembly disassembler - `wasm-objdump` (WABT) or `wasm-dis`
+(Binaryen):
+
+```bash
+wasm-objdump -x examples/as_stool/wasm/module_as.wasm
+```
+
+What you should see:
+
+| Kind | Name | Purpose |
+|------|------|---------|
+| import | `Sneeze.Call` | The single guest -> host crossover; the host supplies it |
+| export | `Alloc` | Host allocates guest memory (to place the Open snapshot and event packets) |
+| export | `Free` | Host releases guest memory it allocated |
+| export | `Notify` | Host -> guest event entry point; decodes the packet and dispatches to `INSTANCE.Timer` |
+| export | `Init` | Module loaded, before any fabric; calls `INSTANCE.Init` |
+| export | `Open` | A fabric opened; loads the snapshot, calls `INSTANCE.Open` |
+| export | `Close` | A fabric closed; calls `INSTANCE.Close` |
+| export | `Shutdown` | Module unloading; calls `INSTANCE.Shutdown` |
+
+AssemblyScript also exports `memory`. That is harmless - the engine looks up
+only the seven names above. You should **not** see an `env.abort` import when
+`--use abort=` is set correctly.
+
+---
 
 ## The as_stool example
 
@@ -89,15 +247,15 @@ examples/as_stool/
 
 ### What the module does
 
-`src/module.ts` subclasses `SNEEZE.INSTANCE` and overrides `Open`, which the
-engine calls once when a fabric loads the module. It logs a line, builds a
-physical map object named "Stool" that references the model, creates it as the
-fabric's root node, and doubles its scale:
+`src/module.ts` subclasses `INSTANCE` and overrides `Open`, which the engine
+calls once when a fabric loads the module. It logs a line, builds a physical map
+object named "Stool" that references the model, creates it as the fabric's root
+node, and doubles its scale:
 
 ```ts
 import * as SNEEZE from "../../../assembly/index";
 
-class as_stool extends SNEEZE.INSTANCE
+class AS_STOOL extends SNEEZE.INSTANCE
 {
    Open (pFabric: SNEEZE.FABRIC) : void
    {
@@ -117,17 +275,19 @@ class as_stool extends SNEEZE.INSTANCE
    }
 }
 
-SNEEZE.Instance_Register (new as_stool ());
+SNEEZE.Instance_Register (new AS_STOOL ());
 ```
+
+You never implement the raw ABI logic in those exports - the SDK provides `Init`,
+`Open`, `Close`, and the rest. You **do** write the seven export wrappers and
+call `Instance_Register` at the top level (see below).
 
 ### Declaring the exports
 
 Rust emits the seven ABI exports from the `instance!` macro; C and C++ link the
-SDK and implement `Instance_Open` (or `INSTANCE::Open`) without writing exports.
-AssemblyScript has no macro, and only the entry file's own exports become
-WebAssembly exports, so the guest forwards each ABI name by hand - one line of
-body each, routed into the SDK. The block is fixed: copy it as-is from
-`examples/as_stool/src/module.ts`:
+SDK without writing exports. AssemblyScript has no macro, and only the entry
+file's own exports become WebAssembly exports, so the guest forwards each ABI
+name by hand - one line of body each:
 
 ```ts
 export function Init     ()                                          : void { SNEEZE.Init (); }
@@ -139,9 +299,12 @@ export function Free     (nOffset: i32, nSize: i32)                  : void { SN
 export function Notify   (nOffset: i32, nSize: i32)                  : i64  { return SNEEZE.Notify (nOffset, nSize); }
 ```
 
-`Instance_Register` runs at the entry file's top level (the WebAssembly start
-function runs before the host can call any export), so the instance is in place
-by `Init`.
+`Instance_Register` runs at the entry file's top level. The WebAssembly start
+function executes before the host can call any export, so the instance is in
+place by `Init`.
+
+Because one WASM instance can serve several fabrics at once, key any per-fabric
+state you retain by `pFabric.Index ()`.
 
 ### The fabric
 
@@ -163,86 +326,438 @@ The engine loads `wasm/module_as.wasm`, which runs the code above to build the
 scene. The model address in the module (`assets/Stool.glb`) is relative to the
 fabric, so `Stool.glb` sits under `assets/` beside `aswasm.json`.
 
-## Compiling it
+**`Modules` is an array of objects, one per module** - exactly as shown above.
+Do not repeat `sUrl` inside a single object to load two modules: JSON keeps only
+the last duplicate key.
 
-Prerequisites must be in place (see [Prerequisites](#prerequisites)). Run
-`npm install` at the repo root once to pull in the `assemblyscript` compiler.
-The example is built together with the SDK sources into one standalone WASM
-module: the entry is `examples/as_stool/src/module.ts`, which imports
-`assembly/index.ts` and everything it pulls in.
+### Running it
 
-From the repo root (`SneezeSDK_AS`), the same npm script works on every platform:
+The browser loads a fabric from the network, not from local disk. Upload
+`aswasm.json`, `wasm/module_as.wasm`, and `assets/Stool.glb` to a web server
+**keeping the same relative layout** (the manifest's `sUrl` values and the
+module's `assets/Stool.glb` reference are both fabric-relative), then open the
+fabric's URL in the browser.
 
-```sh
-npm install
-npm run build:as_stool
+On load the engine logs the instantiation and the export lookup, so a successful
+run looks roughly like:
+
+```
+INFO: WASM_INSTANCE Instantiated [https://<host>/wasm/module_as.wasm]
+      (exports: Init=1 Shutdown=1 Open=1 Close=1)
 ```
 
-That writes `examples/as_stool/wasm/module_as.wasm` using the `as_stool` target in
-`asconfig.json` (release `-O3`, `--use abort=`).
+followed by your `Console.Log` line. Anything logged as `Open trapped` or
+`Failed to load WASM` after that points at [Troubleshooting](#troubleshooting).
 
-To run the compiler yourself from `examples/as_stool`, `asc` is the same on every
-platform; only the shell's line-continuation character differs (`^` on Windows
-`cmd`, `\` on macOS/Linux). In PowerShell, use one line (or `` ` `` at the end
-of each line); `^` does not continue lines.
+---
 
-Windows (PowerShell, from `examples/as_stool`):
+## Memory and strings
 
-```powershell
-if (-not (Test-Path wasm)) { New-Item -ItemType Directory wasm | Out-Null }
-npx asc src/module.ts --config ../../asconfig.json --target as_stool
+- **The `Alloc` / `Free` handshake is handled for you.** Forward those two exports
+  to `SNEEZE.Alloc` and `SNEEZE.Free`; the host uses them for the Open snapshot
+  and event packets.
+- **`STORAGE.Get` and `DATA.Get` return `string | null`.** Where Rust returns
+  `Option<String>`, these return `null` for a missing or null value. Both do the
+  ABI's size-probe-then-exact-reread internally.
+- **Snapshot getters never return null.** A missing field yields `""`. The parsed
+  store is replaced on each `Open`.
+- **Builders need no freeing.** `SNEEZE_ABI_MAPOBJECT` holds its 528 wire bytes in
+  a managed buffer; there is no `MapObject_Free` twin. `Scene` passes
+  `(offset, length)` into guest memory for the synchronous `Call`.
+- **Text arguments are copied into the packet.** The ABI passes strings as an
+  `(offset, length)` pair into guest memory, so `PACKET` holds encoded buffers
+  until `Send` returns.
+
+---
+
+## API reference
+
+Semantics live in the sibling **SneezeSDK** repository under `docs/api/` (one page
+per class). Only the AssemblyScript spellings are given here, grouped in the order
+they appear across `assembly/`.
+
+Three handle types recur throughout:
+
+| Type | Width | Meaning |
+|------|-------|---------|
+| `FABRIC` | 64-bit index, copyable handle | The SDK root handle for one fabric. Reach subsystems through it. |
+| `NODE` | 64-bit composed index | A live scene node's composed object index (16-bit class + 48-bit index). |
+| `SNEEZE_ABI_MAPOBJECT` | 528-byte builder | A guest-local map-object builder, filled with fluent setters, passed to `Scene.Node_Root` / `Scene.Node_Open`. |
+
+Import the SDK as `import * as SNEEZE from "../../../assembly/index"` (adjust the
+relative path from your module entry file).
+
+### Instance
+
+See SneezeSDK `docs/api/INSTANCE.md`. Subclass `INSTANCE` and override any subset;
+each has a default no-op in the base class. Register with `Instance_Register`.
+
+```ts
+abstract class INSTANCE
+{
+   Init     () : void
+   Open     (pFabric: FABRIC) : void
+   Close    (pFabric: FABRIC) : void
+   Shutdown () : void
+   Timer    (pFabric: FABRIC, twTimerIx: u64, qwParam: u64) : void
+}
+
+function Instance_Register (pInstance: INSTANCE) : void
 ```
 
-Windows (`cmd`, from `examples\as_stool`):
+### Console
 
-```bat
-if not exist wasm mkdir wasm
-npx asc src\module.ts --config ..\..\asconfig.json --target as_stool
+See SneezeSDK `docs/api/CONSOLE.md`. Reached via `pFabric.Console ()`.
+
+```ts
+Log             (sText: string) : void
+Debug           (sText: string) : void
+Info            (sText: string) : void
+Warn            (sText: string) : void
+Error           (sText: string) : void
+Group           (sText: string) : void
+Group_Collapsed (sText: string) : void
+Count           (sText: string) : void
+Count_Reset     (sText: string) : void
+Time            (sText: string) : void
+Time_End        (sText: string) : void
+Time_Log        (sText: string) : void
+Assert          (bCondition: bool, sText: string) : void
+Group_End       () : void
 ```
 
-macOS / Linux (`bash`, from `examples/as_stool`):
+### Storage
+
+See SneezeSDK `docs/api/STORAGE.md`. Reached via `pFabric.Storage ()`. `eScope`
+is `eSNEEZE_ABI_SILO_SCOPE`. An empty path (`""`) addresses the scope's whole root
+document.
+
+```ts
+Has    (eScope: eSNEEZE_ABI_SILO_SCOPE, sPath: string) : bool
+Get    (eScope: eSNEEZE_ABI_SILO_SCOPE, sPath: string) : string | null
+Set    (eScope: eSNEEZE_ABI_SILO_SCOPE, sPath: string, sJson: string) : bool
+Remove (eScope: eSNEEZE_ABI_SILO_SCOPE, sPath: string) : bool
+```
+
+### Data
+
+See SneezeSDK `docs/api/DATA.md`. Reached via `pFabric.Data ()`. The immutable
+analog of storage: `Has` and `Get` only, no scope.
+
+```ts
+Has (sPath: string) : bool
+Get (sPath: string) : string | null
+```
+
+### Map-object builder
+
+See SneezeSDK `docs/api/MAPOBJECT.md`. A class factory allocates a builder; fill
+it with the setters, hand it to `Scene.Node_Root` / `Scene.Node_Open`.
+`dwColor` is `0xRRGGBB`, packed into `fColor`'s bits.
+
+```ts
+static New         (wClass: u16) : SNEEZE_ABI_MAPOBJECT
+static Root        () : SNEEZE_ABI_MAPOBJECT
+static Celestial   () : SNEEZE_ABI_MAPOBJECT
+static Terrestrial () : SNEEZE_ABI_MAPOBJECT
+static Physical    () : SNEEZE_ABI_MAPOBJECT
+static Panel       () : SNEEZE_ABI_MAPOBJECT
+static Light       () : SNEEZE_ABI_MAPOBJECT
+
+Parent     (wClass: u16, twObjectIx: u64) : SNEEZE_ABI_MAPOBJECT
+ObjectIx   (twObjectIx: u64) : SNEEZE_ABI_MAPOBJECT
+Name       (sName: string) : SNEEZE_ABI_MAPOBJECT
+Reference  (sReference: string) : SNEEZE_ABI_MAPOBJECT
+Type       (bType: u8) : SNEEZE_ABI_MAPOBJECT
+Subtype    (bSubtype: u8) : SNEEZE_ABI_MAPOBJECT
+Position   (dX: f64, dY: f64, dZ: f64) : SNEEZE_ABI_MAPOBJECT
+Rotation   (dX: f64, dY: f64, dZ: f64, dW: f64) : SNEEZE_ABI_MAPOBJECT
+Scale      (dScale: f64) : SNEEZE_ABI_MAPOBJECT
+Scale_Axes (dX: f64, dY: f64, dZ: f64) : SNEEZE_ABI_MAPOBJECT
+Bound      (dX: f64, dY: f64, dZ: f64) : SNEEZE_ABI_MAPOBJECT
+Orbit      (dA: f64, dB: f64, tmPeriod: i64, tmOrigin: i64) : SNEEZE_ABI_MAPOBJECT
+Properties_Celestial (fMass: f32, fGravity: f32, dwColor: u32, fBrightness: f32, fReflectivity: f32) : SNEEZE_ABI_MAPOBJECT
+Properties_Light     (fOpeningAngle: f32, fFalloffAngle: f32, dwColor: u32, fBrightness: f32) : SNEEZE_ABI_MAPOBJECT
+```
+
+### Scene
+
+See SneezeSDK `docs/api/SCENE.md`. Reached via `pFabric.Scene ()`.
+
+```ts
+Node_Root (pObject: SNEEZE_ABI_MAPOBJECT) : NODE
+Node_Map  (sPath: string) : NODE
+Node_Open (pObject: SNEEZE_ABI_MAPOBJECT) : NODE
+Node_Close (pNode: NODE) : bool
+```
+
+### Node
+
+See SneezeSDK `docs/api/NODE.md`. `Class` / `ObjectIx` / `IsValid` are pure
+guest-side reads of the handle (`IsValid` is `false` only when the creating call
+failed).
+
+```ts
+Position   (dX: f64, dY: f64, dZ: f64) : void
+Rotation   (dX: f64, dY: f64, dZ: f64, dW: f64) : void
+Scale      (dScale: f64) : void
+Scale_Axes (dX: f64, dY: f64, dZ: f64) : void
+Bound      (dX: f64, dY: f64, dZ: f64) : void
+Name       (sName: string) : void
+Resource   (sUrl: string) : void
+Panel      (sRml: string) : void
+
+Composed () : u64
+Class    () : u16
+ObjectIx () : u64
+IsValid  () : bool
+```
+
+### Moment
+
+See SneezeSDK `docs/api/MOMENT.md`. A 44-byte guest-resident struct held by value.
+A zeroed MOMENT (`IsValid == false`) is the invalid sentinel.
+
+```ts
+static Null       () : MOMENT
+static From_Time  (tm: i64) : MOMENT
+static From_Date  (dt: i64) : MOMENT
+static From_Parts (nYear: i32, nMonth: i32, nDay: i32, nHour: i32, nMinute: i32, nSecond: i32, eZone: eSNEEZE_ABI_CHRONO_ZONE) : MOMENT
+static Parse      (sText: string, eZone: eSNEEZE_ABI_CHRONO_ZONE) : MOMENT
+
+IsValid     () : bool
+Time        () : i64
+Date        () : i64
+Zone_Offset () : i32
+// ... Year/Month/Day/Hour/Minute/Second/Milli/Tick and UTC/local mutators ...
+String_Iso  () : string
+Json        () : string
+Format      (eZone: eSNEEZE_ABI_CHRONO_ZONE, sSpec: string) : string
+String      () : string
+String_Utc  () : string
+```
+
+### Chrono
+
+See SneezeSDK `docs/api/CHRONO.md`. Reached via `pFabric.Chrono ()`. Bare scalars
+skip the struct; `Now` fills a fresh MOMENT.
+
+```ts
+Time () : i64
+Date () : i64
+Now  () : MOMENT
+```
+
+### Performance
+
+See SneezeSDK `docs/api/PERFORMANCE.md`. Reached via `pFabric.Performance ()`.
+
+```ts
+Now    () : i64
+Origin () : MOMENT
+```
+
+### Timer
+
+See SneezeSDK `docs/api/TIMER.md`. Reached via `pFabric.Timer ()`. Both arming
+calls return a `twTimerIx` (0 = failure) and echo `qwParam` on the fire delivered
+to `INSTANCE.Timer`.
+
+```ts
+Set      (nValue: i32, eUnit: eSNEEZE_ABI_TIMER_UNIT, qwParam: u64) : u64
+Interval (nValue: i32, eUnit: eSNEEZE_ABI_TIMER_UNIT, qwParam: u64) : u64
+Clear    (twTimerIx: u64) : bool
+```
+
+### Snapshot views
+
+See SneezeSDK `docs/api/SNAPSHOT.md`. Parsed once, privately, before `Open`
+runs. Reached via `pFabric.Location ()`, `pFabric.Resource ()`, and the other
+`pFabric.*` snapshot getters. A missing field yields an empty string.
+
+```ts
+// LOCATION - see docs/api/LOCATION.md
+Href     () : string
+Protocol () : string
+Host     () : string
+Pathname () : string
+Origin   () : string
+
+// RESOURCE - see docs/api/RESOURCE.md
+Id   () : u64
+Name () : string
+
+// CONTAINER - see docs/api/CONTAINER.md
+Name                () : string
+Organization        () : string
+Trust               () : i32
+DisplayName         () : string
+DisplayOrganization () : string
+// ... Persona, PersonaHash, Fingerprint ...
+
+// SIGNATURE, AGENT, SERVICE, MODULE - see docs/api/*.md
+```
+
+---
+
+## Rebuilding After Code Changes
+
+There is no incremental build and no build cache beyond `node_modules`. Every build
+is a single `asc` invocation that compiles the SDK sources pulled in by your
+module's imports plus your module entry. A full rebuild takes seconds, so re-run
+the [Quick Start](#quick-start) command whenever any of these change:
+
+- your module source (`examples/as_stool/src/module.ts` or your own)
+- any SDK source under `assembly/`
+- `asconfig.json`
+- the mirrored constants in `assembly/abi.ts` (after updating from `sneeze_abi.h`)
+
+**Always redeploy after rebuilding.** A stale `.wasm` on the CDN is
+indistinguishable from a code bug at load time.
+
+---
+
+## Keeping the ABI in sync
+
+This SDK mirrors `sneeze_abi.h` from the sibling **SneezeSDK** repository in
+`assembly/abi.ts`. The two repositories move together, so keep them on the same
+branch (normally `main`).
+
+**The workflow after pulling either repo:**
 
 ```bash
-mkdir -p wasm
-npx asc src/module.ts --config ../../asconfig.json --target as_stool
+cd ../SneezeSDK   && git pull origin main
+cd ../SneezeSDK_AS && git pull origin main
 ```
 
-All three invoke the same `as_stool` target and write `wasm/module_as.wasm`. Key
-settings (in `asconfig.json` or on the command line):
+Verify the sibling header is present:
 
-- `--use abort=` is required. Without it, AssemblyScript emits an `env.abort`
-  import, and the engine supplies only `Sneeze.Call` - instantiation fails.
-- `--bindings raw` keeps the seven lifecycle names as plain wasm exports (not
-  JavaScript bindings).
-- `--optimizeLevel 3` matches the release example build; use `--target debug` in
-  `asconfig.json` when you need source maps while iterating.
-
-The result imports only `Sneeze.Call` and exports `Alloc`, `Free`, `Notify`,
-`Init`, `Open`, `Close`, and `Shutdown`, plus `memory`. Inspect it with a WASM
-disassembler (for example `wasm-objdump -x examples/as_stool/wasm/module_as.wasm`)
-to confirm.
-
-## Running it
-
-The finished metaverse browser loads a fabric from the network, not from local
-disk. Upload `aswasm.json`, `wasm/module_as.wasm`, and `assets/Stool.glb` to a
-web server (keeping the same relative layout), then open the fabric's URL in the
-Artemis browser. See the SneezeDoc `examples/CWasm` walkthrough for the full
-deploy-and-load steps.
-
-## Test
-
-From the repo root:
-
-```sh
-npm test
+```bash
+test -f ../SneezeSDK/include/sneeze_abi.h && echo "sneeze_abi.h present"
 ```
 
-Builds `test/assembly/index.ts` (a guest that exercises every subsystem once)
-and runs it against `test/host.mjs`, a mock engine that decodes each packet by
-`(wType, wMethod)` and asserts the wire format. It also asserts the module
-imports exactly `Sneeze.Call`.
+When the ABI adds a new `wMethod` number or struct field, update `assembly/abi.ts`
+(and any affected SDK source) to match. A drifted mirror produces wrong wire
+packets at runtime rather than a compile error - treat ABI pulls as a required
+review step, not an optional one.
+
+---
+
+## How the Build Works
+
+If you just want to build a module, [Quick Start](#quick-start) is all you need.
+This section is for when something breaks.
+
+### One compile, one entry file
+
+There is no CMake project and no static library. A single `asc` invocation
+compiles:
+
+1. **The SDK sources** under `assembly/` - pulled in by `import` from your module
+   entry (`abi`, `ffi`, `json`, `snapshot`, `mapobject`, `objects`, `moment`,
+   `index`).
+2. **Your module entry** - the one file that subclasses `INSTANCE`, calls
+   `Instance_Register`, and exports the seven ABI wrappers.
+
+The module entry for the example is `examples/as_stool/src/module.ts`, which
+imports `../../../assembly/index`.
+
+### The moving parts
+
+- **`assembly/abi.ts`** - the ABI mirror: `wType` / `wMethod` numbers, enums,
+  OBJECTIX helpers. Keep in lockstep with `sneeze_abi.h`.
+- **`assembly/ffi.ts`** - the single host import (`Sneeze.Call`) and the `PACKET`
+  writer. Builds an 8-byte header plus little-endian scalar fields; strings and
+  blobs travel as `(offset, length)` pairs into guest memory.
+- **`assembly/objects.ts`** - the typed subsystem surface (`FABRIC`, `CONSOLE`,
+  `STORAGE`, `DATA`, `SCENE`, `NODE`, `CHRONO`, `PERFORMANCE`, `TIMER`).
+- **`assembly/mapobject.ts`** - the 528-byte `SNEEZE_ABI_MAPOBJECT` wire struct
+  and its fluent builder.
+- **`assembly/moment.ts`** - the `MOMENT` struct plus host-fill/setter paths.
+- **`assembly/snapshot.ts`** - parses the Open snapshot JSON once, privately,
+  into an owned store before `Open` runs.
+- **`assembly/json.ts`** - a tiny dependency-free JSON reader used only by the
+  snapshot parser.
+- **`assembly/index.ts`** - `INSTANCE`, `Instance_Register`, the seven raw ABI
+  export implementations, `Alloc`/`Free`, and the `Notify` event decoder.
+
+### Runtime initialization
+
+AssemblyScript emits a **reactor** module: it has no `main`. The engine drives
+the module only through the seven lifecycle exports. `Instance_Register` runs
+during module start (before any export), so the registered `INSTANCE` is in
+place by `Init`.
+
+At `-O3`, if `Init` and `Shutdown` on your `INSTANCE` are both empty no-ops, the
+compiler may alias the `Shutdown` export to `Init`. Give `Shutdown` a distinct
+body (the example calls `memory.size ()`) so both exports remain separate.
+
+---
+
+## Directory Layout
+
+```
+SneezeSDK_AS/
++-- README.md
++-- LICENSE                     Apache 2.0
++-- package.json                npm scripts and the assemblyscript dev dependency
++-- asconfig.json               asc targets (debug, release, test, as_stool)
++-- assembly/                   SDK implementation (all compiled into every module)
+|   +-- abi.ts                  ABI mirror (keep in sync with sneeze_abi.h)
+|   +-- ffi.ts                  Sneeze.Call import + packet writer
+|   +-- json.ts                 Minimal JSON reader (private; snapshot parsing only)
+|   +-- snapshot.ts             Open-snapshot parse + typed views
+|   +-- mapobject.ts            528-byte MAPOBJECT wire struct + builder
+|   +-- objects.ts              FABRIC / CONSOLE / STORAGE / DATA / SCENE / NODE / ...
+|   +-- moment.ts               MOMENT / CHRONO / PERFORMANCE / TIMER surfaces
+|   +-- index.ts                INSTANCE, registration, Alloc/Free/Notify, lifecycle
++-- test/                       Wire-format regression (npm test)
++-- examples/
+    +-- as_stool/               The "single stool" fabric - smallest complete example
+        +-- aswasm.json         The fabric (the scene, as data)
+        +-- src/module.ts       The guest module source
+        +-- assets/Stool.glb    The 3D model
+        |
+        |   --- Generated at build time ---
+        +-- wasm/
+            +-- module_as.wasm  The compiled module
+```
+
+The sibling **SneezeSDK** repository (not shown above, and not a submodule of
+this one) should sit in the same parent directory when verifying or updating the
+ABI mirror. See [SneezeSDK (ABI header)](#sneezesdk-abi-header).
+
+---
+
+## Dependencies
+
+| Dependency | Ref | Repository | Purpose |
+|------------|-----|------------|---------|
+| assemblyscript | `^0.27.0` in `package.json` | [AssemblyScript/assemblyscript](https://github.com/AssemblyScript/assemblyscript) | The `asc` compiler. Build-time only; installed by `npm install`. |
+| SneezeSDK | `main` (branch) | [MetaversalCorp/SneezeSDK](https://github.com/MetaversalCorp/SneezeSDK) | The canonical ABI header `sneeze_abi.h` - mirrored in `assembly/abi.ts`. Not compiled directly; cloned as a **sibling directory** for sync and review. |
+
+The one **runtime** dependency is the host itself: the module imports
+`Sneeze.Call`, which the Sneeze engine supplies at instantiation.
+
+---
+
+## Troubleshooting
+
+| Problem | Likely cause | Fix |
+|---------|-------------|-----|
+| `npm error could not determine executable to run` when calling `npx asc` | `npm install` never ran at the repo root, so `node_modules/.bin/asc` is missing | `cd <path-to-SneezeSDK_AS>` then `npm install`. Retry from `examples/as_stool`. |
+| `npx asc` fails on macOS with Windows paths (`src\module.ts`) | Backslashes are Windows-only | Use forward slashes: `src/module.ts`, `../../asconfig.json`. |
+| `asc: command not found` outside `npx` | `asc` is not on PATH globally | Always use `npx asc` after `npm install`, or `npm run build:as_stool` from the repo root. |
+| `Unknown target "as_stool"` | Typo in `--target` or stale `asconfig.json` | Use `--target as_stool` and confirm the target exists in `asconfig.json`. |
+| `env.abort` import in the built module | `--use abort=` missing | Set `"use": ["abort="]` in `asconfig.json` (already there for `as_stool`). |
+| Engine logs `Failed to load WASM` / missing `Sneeze.Call` | Wrong import surface or stale artifact | Rebuild with current SDK; verify with `wasm-objdump -x`. See [Verifying the Build](#verifying-the-build). |
+| Black screen instead of the model | The fabric loaded a module that creates no geometry | Only modules calling `Scene.Node_*` draw anything. Check `aswasm.json` points at `module_as.wasm`. |
+| Module loads but the model is missing | `assets/Stool.glb` not deployed at the path the module references | `Reference` is relative to the fabric; keep `assets/` beside `aswasm.json` on the server. |
+| `aswasm.json` seems to ignore a module URL | Two `sUrl` keys inside one `Modules` object - JSON keeps only the last | Use one object per module in the `Modules` array. See [The fabric](#the-fabric). |
+| PowerShell: the command splits and errors on `--config` | `^` is the `cmd` continuation character, not PowerShell's | Use the single-line PowerShell form in [Quick Start](#quick-start), or `` ` `` at the end of each line. |
+
+---
 
 ## License
 
-Apache-2.0. See `LICENSE`.
+Apache License 2.0 - see `LICENSE` and the header of each source file.

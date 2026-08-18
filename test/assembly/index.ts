@@ -31,6 +31,7 @@ class TEST_MODULE extends SNEEZE.INSTANCE
       let pConsole = pFabric.Console ();
 
       pConsole.Log ("hello from wasm");
+      pConsole.Log ("sdk " + SNEEZE.getSDKVersion ());
       pConsole.Assert (false, "assert message");
       pConsole.Group ("group");
       pConsole.Group_End ();

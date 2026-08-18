@@ -29,3 +29,7 @@ npx asc src/module.ts --config ../../asconfig.json --target as_stool
 
 On Windows `cmd`, use `mkdir wasm` and backslashes in paths; see the root
 README for PowerShell and `cmd` one-liners.
+
+Both write the same `wasm/module_as.wasm`. The npm form also injects the SDK
+release version from the repo-root `VERSION` file; the direct `asc` form takes it
+from the defaults in `assembly/version.ts`. See "Versioning" in the root README.

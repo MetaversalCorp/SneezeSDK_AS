@@ -25,12 +25,13 @@
    ],
    "scripts":
    {
-      "build:debug": "asc assembly/index.ts --config asconfig.json --target debug",
-      "build:release": "asc assembly/index.ts --config asconfig.json --target release",
+      "build:debug": "node scripts/build.mjs assembly/index.ts --config asconfig.json --target debug",
+      "build:release": "node scripts/build.mjs assembly/index.ts --config asconfig.json --target release",
       "build": "npm run build:release",
-      "build:test": "asc test/assembly/index.ts --config asconfig.json --target test",
-      "build:as_stool": "asc examples/as_stool/src/module.ts --config asconfig.json --target as_stool",
-      "test": "npm run build:test && node test/host.mjs"
+      "build:test": "node scripts/build.mjs test/assembly/index.ts --config asconfig.json --target test",
+      "build:as_stool": "node scripts/build.mjs examples/as_stool/src/module.ts --config asconfig.json --target as_stool",
+      "test": "npm run build:test && node test/host.mjs",
+      "version:print": "node scripts/version.mjs"
    },
    "devDependencies":
    {

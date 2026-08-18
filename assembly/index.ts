@@ -52,6 +52,7 @@ export { FABRIC, CONSOLE, STORAGE, DATA, SCENE, NODE, CHRONO, PERFORMANCE, TIMER
 export { SNEEZE_ABI_MAPOBJECT } from "./mapobject";
 export { MOMENT } from "./moment";
 export { LOCATION, RESOURCE, CONTAINER, SIGNATURE, AGENT, SERVICE, MODULE } from "./snapshot";
+export { SDK_VERSION_MAJOR, SDK_VERSION_MINOR, SDK_VERSION_PATCH, getSDKVersion } from "./version";
 
 import { kSNEEZE_ABI_TYPE_TIMER, kSNEEZE_ABI_METHOD_TIMER_FIRED } from "./abi";
 import { FABRIC } from "./objects";

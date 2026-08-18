@@ -185,7 +185,9 @@ npm run build:as_stool
 
 This invokes the same `as_stool` target in `asconfig.json` and writes the same
 `examples/as_stool/wasm/module_as.wasm`. It is a convenience wrapper around the
-`asc` command above.
+`asc` command above, with one addition: it reads the `VERSION` file and injects
+the SDK release version, which a bare `asc` build takes from the defaults
+committed in `assembly/version.ts` instead. See [Versioning](#versioning).
 
 ### Build flags
 
@@ -199,6 +201,7 @@ the command line instead when not using `--config`):
 | `--bindings raw` | Keeps the seven lifecycle names as plain wasm exports (not JavaScript bindings) |
 | `--optimizeLevel 3` | Optimize for size/speed - guest modules are fetched over the network |
 | `--exportRuntime false` | Keeps the module lean; the SDK manages its own allocations |
+| `--use SNEEZE_SDK_VERSION_MAJOR=` / `_MINOR=` / `_PATCH=` | Optional. The SDK release version `getSDKVersion` reports; `npm run build:*` injects it from `VERSION`. See [Versioning](#versioning) |
 
 ---
 
@@ -386,6 +389,31 @@ Three handle types recur throughout:
 
 Import the SDK as `import * as SNEEZE from "../../../assembly/index"` (adjust the
 relative path from your module entry file).
+
+### SDK version
+
+This SDK's own release version, from `assembly/version.ts`. Distinct from
+`SNEEZE_ABI_VERSION` (in `assembly/abi.ts`, mirroring `sneeze_abi.h`), which
+versions the wire framing and moves only on a breaking packet-format change. See
+[Versioning](#versioning).
+
+```ts
+function getSDKVersion () : string     // "0.1.0" - the SDK owns it
+
+const SDK_VERSION_MAJOR : i32          // 0
+const SDK_VERSION_MINOR : i32          // 1
+const SDK_VERSION_PATCH : i32          // 0
+```
+
+The three numbers are compile-time constants, so a branch on one costs nothing at
+runtime:
+
+```ts
+if (SNEEZE.SDK_VERSION_MAJOR >= 1)
+{
+   // folded away entirely when the condition is false
+}
+```
 
 ### Instance
 
@@ -611,9 +639,94 @@ the [Quick Start](#quick-start) command whenever any of these change:
 - any SDK source under `assembly/`
 - `asconfig.json`
 - the mirrored constants in `assembly/abi.ts` (after updating from `sneeze_abi.h`)
+- `VERSION`, for an `npm run build:*` build - the number is baked into the
+  `.wasm`, so `getSDKVersion` keeps reporting the old one until you rebuild
 
 **Always redeploy after rebuilding.** A stale `.wasm` on the CDN is
 indistinguishable from a code bug at load time.
+
+---
+
+## Versioning
+
+Two versions travel with a module, on separate axes:
+
+| Version | Declared in | Meaning | Moves when |
+|---------|-------------|---------|------------|
+| `SDK_VERSION_*` | `VERSION` (this repo), mirrored by `assembly/version.ts` | The release version of this AssemblyScript binding | This SDK cuts a release |
+| `SNEEZE_ABI_VERSION` | `assembly/abi.ts` (mirrors `sneeze_abi.h`) | The wire-framing version | The packet format breaks - never for adding a method |
+
+### Reading it
+
+```ts
+import * as SNEEZE from "../../../assembly/index";
+
+class MY_MODULE extends SNEEZE.INSTANCE
+{
+   Open (pFabric: SNEEZE.FABRIC) : void
+   {
+      pFabric.Console ().Log (SNEEZE.getSDKVersion ());   // "0.1.0"
+
+      if (SNEEZE.SDK_VERSION_MAJOR >= 1)
+      {
+         // a compile-time branch on the SDK release
+      }
+   }
+}
+```
+
+`getSDKVersion` composes the string from the three numbers, and the SDK owns it -
+there is nothing to free.
+
+### Setting it
+
+The `VERSION` file at the repo root is the human-facing source of truth
+(currently `0.1.0`), and the defaults in `assembly/version.ts` mirror it. **Bump
+both together when you cut a release.** Two files rather than one is a deliberate
+trade, the same one `sneeze_version.h` makes in the C and C++ ports: the numbers
+are committed in source, so the bare `asc` commands in
+[Quick Start](#quick-start) compile with no configure step and no generated file.
+Nothing silently drifts - every build, and `npm run version:print`, warns when
+`assembly/version.ts` or `package.json` disagrees with `VERSION`:
+
+```bash
+npm run version:print   # print what a build would carry, and any drift
+```
+
+`asc` has no `-D`. It introduces an integer constant with `--use`, which is how
+any build overrides the numbers:
+
+```bash
+npx asc src/module.ts --config ../../asconfig.json --target as_stool --use SNEEZE_SDK_VERSION_MAJOR=1 --use SNEEZE_SDK_VERSION_MINOR=2 --use SNEEZE_SDK_VERSION_PATCH=0
+```
+
+Every `npm run build:*` script does that for you. They run through
+`scripts/build.mjs`, which reads `VERSION` and passes the three numbers to `asc`,
+so an npm build carries what the file says even if the committed defaults have
+drifted from it:
+
+```bash
+npm run build:as_stool  # build with VERSION's numbers injected
+```
+
+CI can inject a version without editing any file by setting
+`SNEEZE_SDK_VERSION`, which wins over `VERSION`:
+
+```bash
+SNEEZE_SDK_VERSION=1.2.0 npm run build:as_stool          # bash
+```
+
+```powershell
+$env:SNEEZE_SDK_VERSION = "1.2.0"; npm run build:as_stool
+```
+
+Prefer that over `npm run build:as_stool -- --use ...`: npm does not forward
+flags intact on every shell (PowerShell drops the `--use` and leaves the value
+behind as a stray file name). The `--use` form belongs on a direct `asc` call.
+
+`--use` carries integers only, so there is no version string to inject: a label
+the three numbers cannot spell (`1.2.0-rc1`) is the one thing this port cannot
+carry, where the C and C# ports can override their string directly.
 
 ---
 
@@ -655,7 +768,7 @@ compiles:
 
 1. **The SDK sources** under `assembly/` - pulled in by `import` from your module
    entry (`abi`, `ffi`, `json`, `snapshot`, `mapobject`, `objects`, `moment`,
-   `index`).
+   `version`, `index`).
 2. **Your module entry** - the one file that subclasses `INSTANCE`, calls
    `Instance_Register`, and exports the seven ABI wrappers.
 
@@ -678,6 +791,8 @@ imports `../../../assembly/index`.
   into an owned store before `Open` runs.
 - **`assembly/json.ts`** - a tiny dependency-free JSON reader used only by the
   snapshot parser.
+- **`assembly/version.ts`** - `SDK_VERSION_*` and `getSDKVersion`, defaulting to
+  what `VERSION` says and overridable per build. See [Versioning](#versioning).
 - **`assembly/index.ts`** - `INSTANCE`, `Instance_Register`, the seven raw ABI
   export implementations, `Alloc`/`Free`, and the `Notify` event decoder.
 
@@ -700,8 +815,12 @@ body (the example calls `memory.size ()`) so both exports remain separate.
 SneezeSDK_AS/
 +-- README.md
 +-- LICENSE                     Apache 2.0
++-- VERSION                     SDK release version - source of truth (see Versioning)
 +-- package.json                npm scripts and the assemblyscript dev dependency
 +-- asconfig.json               asc targets (debug, release, test, as_stool)
++-- scripts/
+|   +-- build.mjs               asc wrapper behind npm run build:*; injects VERSION
+|   +-- version.mjs             Reads VERSION; reports drift (npm run version:print)
 +-- assembly/                   SDK implementation (all compiled into every module)
 |   +-- abi.ts                  ABI mirror (keep in sync with sneeze_abi.h)
 |   +-- ffi.ts                  Sneeze.Call import + packet writer
@@ -710,6 +829,7 @@ SneezeSDK_AS/
 |   +-- mapobject.ts            528-byte MAPOBJECT wire struct + builder
 |   +-- objects.ts              FABRIC / CONSOLE / STORAGE / DATA / SCENE / NODE / ...
 |   +-- moment.ts               MOMENT / CHRONO / PERFORMANCE / TIMER surfaces
+|   +-- version.ts              SDK_VERSION_* + getSDKVersion, mirroring VERSION
 |   +-- index.ts                INSTANCE, registration, Alloc/Free/Notify, lifecycle
 +-- test/                       Wire-format regression (npm test)
 +-- examples/
@@ -750,6 +870,7 @@ The one **runtime** dependency is the host itself: the module imports
 | `asc: command not found` outside `npx` | `asc` is not on PATH globally | Always use `npx asc` after `npm install`, or `npm run build:as_stool` from the repo root. |
 | `Unknown target "as_stool"` | Typo in `--target` or stale `asconfig.json` | Use `--target as_stool` and confirm the target exists in `asconfig.json`. |
 | `env.abort` import in the built module | `--use abort=` missing | Set `"use": ["abort="]` in `asconfig.json` (already there for `as_stool`). |
+| `getSDKVersion` reports a stale version | A bare `asc` build injects nothing and falls back to the defaults in `assembly/version.ts` | Build with `npm run build:as_stool`, or pass `--use SNEEZE_SDK_VERSION_MAJOR=` / `_MINOR=` / `_PATCH=`. Run `npm run version:print` to see the drift. See [Versioning](#versioning). |
 | Engine logs `Failed to load WASM` / missing `Sneeze.Call` | Wrong import surface or stale artifact | Rebuild with current SDK; verify with `wasm-objdump -x`. See [Verifying the Build](#verifying-the-build). |
 | Black screen instead of the model | The fabric loaded a module that creates no geometry | Only modules calling `Scene.Node_*` draw anything. Check `aswasm.json` points at `module_as.wasm`. |
 | Module loads but the model is missing | `assets/Stool.glb` not deployed at the path the module references | `Reference` is relative to the fabric; keep `assets/` beside `aswasm.json` on the server. |

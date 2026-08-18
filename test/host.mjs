@@ -403,6 +403,11 @@ const Log_Find = (sPrefix) => aLog.find ((sLine) => sLine.startsWith (sPrefix));
 
 // CONSOLE: the fabric handle leads every packet, and each level is its own method.
 assert.strictEqual (aLog[0], "hello from wasm", "first log line");
+
+// VERSION: what scripts/build.mjs injected reached getSDKVersion. Reads the file
+// directly, so a stale default in assembly/version.ts cannot pass by agreeing
+// with itself.
+assert.strictEqual (Log_Find ("sdk "), `sdk ${readFileSync (new URL ("../VERSION", import.meta.url), "utf8").trim ()}`, "getSDKVersion reports the version the build injected");
 assert.strictEqual (Packet_Find (kTYPE_CONSOLE, 1)[0].twFabricIx, FABRIC_IX, "console carries the fabric index");
 assert.strictEqual (Packet_Find (kTYPE_CONSOLE, 6)[0].bCondition, 0, "assert condition is 0/1");
 assert.strictEqual (Packet_Find (kTYPE_CONSOLE, 6)[0].sText, "assert message", "assert message");

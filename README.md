@@ -1,4 +1,4 @@
-# SneezeSDK_AS - Guest AssemblyScript SDK for Sneeze WASM Modules
+# SneezeSDK_AS — AssemblyScript SDK for Sneeze WASM Modules
 
 SneezeSDK_AS is the guest-side AssemblyScript binding for writing WebAssembly
 modules that run inside the Open Metaverse Browser, developed by the Open

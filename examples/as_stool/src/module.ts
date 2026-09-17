@@ -25,16 +25,16 @@ class AS_STOOL extends SNEEZE.INSTANCE
       // One-time setup before any fabric opens (nothing required for this example).
    }
 
-   Open (pFabric: SNEEZE.FABRIC) : void
+   Open (pHost: SNEEZE.HOST) : void
    {
       let pRoot = SNEEZE.SNEEZE_ABI_MAPOBJECT.Physical ();
       let pNode : SNEEZE.NODE;
 
-      pFabric.Console ().Log ("hello from wasm");
+      pHost.Console ().Log ("hello from wasm");
 
       pRoot.Name ("Stool").Reference ("assets/Stool.glb");
 
-      pNode = pFabric.Scene ().Node_Root (pRoot);
+      pNode = pHost.Fabric ().Node_Root (pRoot);
 
       if (pNode.IsValid ())
       {

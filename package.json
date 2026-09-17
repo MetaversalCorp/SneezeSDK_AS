@@ -1,6 +1,6 @@
 {
    "name": "sneeze",
-   "version": "0.1.0",
+   "version": "0.2.0",
    "description": "Guest-side SDK for Sneeze WASM modules (the single-Call ABI), in AssemblyScript.",
    "author": "Help <help@rp1.com>",
    "license": "Apache-2.0",

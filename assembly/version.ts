@@ -42,7 +42,7 @@
 // spell ("1.2.0-rc1") is the one thing this port cannot carry.
 
 export const SDK_VERSION_MAJOR                              : i32 = isDefined (SNEEZE_SDK_VERSION_MAJOR) ? SNEEZE_SDK_VERSION_MAJOR : 0;
-export const SDK_VERSION_MINOR                              : i32 = isDefined (SNEEZE_SDK_VERSION_MINOR) ? SNEEZE_SDK_VERSION_MINOR : 1;
+export const SDK_VERSION_MINOR                              : i32 = isDefined (SNEEZE_SDK_VERSION_MINOR) ? SNEEZE_SDK_VERSION_MINOR : 2;
 export const SDK_VERSION_PATCH                              : i32 = isDefined (SNEEZE_SDK_VERSION_PATCH) ? SNEEZE_SDK_VERSION_PATCH : 0;
 
 // The release version this module was built against, as "major.minor.patch".

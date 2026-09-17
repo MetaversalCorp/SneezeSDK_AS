@@ -14,8 +14,8 @@
 
 // The typed snapshot views. The engine pushes one immutable JSON document at
 // Open; the SDK parses it once (privately) into SNAPSHOT_DATA and exposes each
-// section as a read-only view class reached through the FABRIC handle
-// (RESOURCE / CONTAINER / SIGNATURE / AGENT / SERVICE / MODULE), plus LOCATION,
+// section as a read-only view class reached through the HOST handle
+// (RESOURCE / CONTAINER / SIGNATURE / AGENT / MODULE), plus LOCATION,
 // a URL parser derived from RESOURCE's reference. A module never touches the
 // raw JSON: fields are private, read through getter methods. Every field is
 // defaulted, so a missing, partial, or rearranged blob yields empty values
@@ -171,38 +171,6 @@ export class AGENT
 }
 
 // ---------------------------------------------------------------------------
-// SERVICE - a declared service: name/type/endpoint plus the module names it uses.
-// ---------------------------------------------------------------------------
-
-export class SERVICE
-{
-   private sName                                 : string        = "";
-   private sType                                 : string        = "";
-   private sEndpoint                             : string        = "";
-   private aModules                              : Array<string> = new Array<string> ();
-
-   Load (pJson: JSON_VALUE) : void
-   {
-      this.sName     = pJson.Text ("sName");
-      this.sType     = pJson.Text ("sType");
-      this.sEndpoint = pJson.Text ("sEndpoint");
-      this.aModules  = new Array<string> ();
-
-      let pModules = pJson.Member ("aModules");
-
-      for (let nIz = 0; nIz < pModules.Count (); nIz++)
-      {
-         this.aModules.push (pModules.At (nIz).Self_Text ());
-      }
-   }
-
-   Name     () : string        { return this.sName; }
-   Type     () : string        { return this.sType; }
-   Endpoint () : string        { return this.sEndpoint; }
-   Modules  () : Array<string> { return this.aModules; }
-}
-
-// ---------------------------------------------------------------------------
 // MODULE - a declared wasm module (url + SRI hash).
 // ---------------------------------------------------------------------------
 
@@ -223,7 +191,7 @@ export class MODULE
 
 // ---------------------------------------------------------------------------
 // LOCATION - a URL, split into its parts. Derived from RESOURCE.sReference at
-// Open (FABRIC::Location), but also constructable directly (LOCATION::New) so it
+// Open (HOST::Location), but also constructable directly (LOCATION::New) so it
 // doubles as a general URL parser, like the web's URL class. Read-only getters
 // mirror the web location: Href / Protocol / Host / Pathname / Origin.
 // ---------------------------------------------------------------------------
@@ -300,18 +268,18 @@ export class LOCATION
 
 // ---------------------------------------------------------------------------
 // SNAPSHOT_DATA - the whole Open snapshot parsed into owned records. Module-
-// internal: FABRIC hands out its sections; a module never sees this aggregate or
-// the raw JSON. Section field names match the pushed JSON keys.
+// internal: HOST hands out its sections; a module never sees this aggregate or
+// the raw JSON. Section field names match the pushed JSON keys. Services are not
+// part of the snapshot - they are served on demand, through HOST::Services ().
 // ---------------------------------------------------------------------------
 
 export class SNAPSHOT_DATA
 {
-   Resource                                      : RESOURCE       = new RESOURCE ();
-   Container                                     : CONTAINER      = new CONTAINER ();
-   Signature                                     : SIGNATURE      = new SIGNATURE ();
-   Agent                                         : AGENT          = new AGENT ();
-   Services                                      : Array<SERVICE> = new Array<SERVICE> ();
-   Modules                                       : Array<MODULE>  = new Array<MODULE> ();
+   Resource                                      : RESOURCE      = new RESOURCE ();
+   Container                                     : CONTAINER     = new CONTAINER ();
+   Signature                                     : SIGNATURE     = new SIGNATURE ();
+   Agent                                         : AGENT         = new AGENT ();
+   Modules                                       : Array<MODULE> = new Array<MODULE> ();
 
    Load (pJson: JSON_VALUE) : void
    {
@@ -319,16 +287,6 @@ export class SNAPSHOT_DATA
       this.Container.Load (pJson.Member ("Container"));
       this.Signature.Load (pJson.Member ("Signature"));
       this.Agent.Load     (pJson.Member ("Agent"));
-
-      let pServices = pJson.Member ("Services");
-
-      for (let nIz = 0; nIz < pServices.Count (); nIz++)
-      {
-         let pService = new SERVICE ();
-
-         pService.Load (pServices.At (nIz));
-         this.Services.push (pService);
-      }
 
       let pModules = pJson.Member ("Modules");
 
@@ -348,7 +306,7 @@ export class SNAPSHOT_DATA
 // guest memory via the Alloc handshake, and hands the generated Open its
 // (offset, size). Snapshot_Load parses it once into the private SNAPSHOT_STORE
 // before user code runs. A module never sees this type; it reads the parsed
-// data through the typed FABRIC views (Location/Resource/Signature/Agent/
+// data through the typed HOST views (Location/Resource/Signature/Agent/
 // Container). The raw bytes are valid only for the duration of the generated
 // Open - the engine frees the guest block as soon as Open returns.
 // ---------------------------------------------------------------------------
@@ -393,7 +351,7 @@ export class SNAPSHOT
 
 // ---------------------------------------------------------------------------
 // The parsed Open snapshot, held privately for the life of the module instance.
-// A module never touches it directly; it reads the typed views off its FABRIC
+// A module never touches it directly; it reads the typed views off its HOST
 // (Location/Resource/Signature/Agent/Container). Single-threaded wasm, written
 // once by the generated Open before user code runs, read-only thereafter.
 // ---------------------------------------------------------------------------

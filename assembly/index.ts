@@ -48,7 +48,7 @@
 // The ABI contract is sdk/include/sneeze_abi.h; this library mirrors it.
 
 export * from "./abi";
-export { HOST, CONSOLE, STORAGE, DATA, SERVICES, SCENE, FABRIC, NODE, CHRONO, PERFORMANCE, TIMER, NETWORK, REQUEST, SOCKET } from "./objects";
+export { HOST, CONSOLE, STORAGE, DATA, SERVICES, SCENE, FABRIC, NODE, CHRONO, PERFORMANCE, TIMER, NETWORK, REQUEST, SOCKET, IO } from "./objects";
 export { SNEEZE_ABI_MAPOBJECT } from "./mapobject";
 export { MAP_SERVICE } from "./mapservice";
 export { MOMENT } from "./moment";
@@ -56,8 +56,8 @@ export { LOCATION, RESOURCE, CONTAINER, SIGNATURE, AGENT, MODULE } from "./snaps
 export { SDK_VERSION_MAJOR, SDK_VERSION_MINOR, SDK_VERSION_PATCH, getSDKVersion } from "./version";
 
 import { kSNEEZE_ABI_TYPE_TIMER, kSNEEZE_ABI_METHOD_TIMER_FIRED } from "./abi";
-import { kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_COMPLETED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_OPENED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECEIVED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED } from "./abi";
-import { HOST, REQUEST, SOCKET } from "./objects";
+import { kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_COMPLETED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_OPENED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECEIVED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED, kSNEEZE_ABI_METHOD_NETWORK_IO_OPENED, kSNEEZE_ABI_METHOD_NETWORK_IO_RECEIVED, kSNEEZE_ABI_METHOD_NETWORK_IO_FAILED, kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSED, kSNEEZE_ABI_METHOD_NETWORK_IO_ACKED } from "./abi";
+import { HOST, REQUEST, SOCKET, IO } from "./objects";
 import { SNAPSHOT, Snapshot_Load } from "./snapshot";
 
 // ---------------------------------------------------------------------------
@@ -96,6 +96,12 @@ export abstract class INSTANCE
    Socket_Received (pHost: HOST, pSocket: SOCKET, bBinary: bool, nSize: i64) : void {}
    Socket_Failed   (pHost: HOST, pSocket: SOCKET)                            : void {}
    Socket_Closed   (pHost: HOST, pSocket: SOCKET, wCode: i32, bClean: bool)  : void {}
+
+   Io_Opened   (pHost: HOST, pIo: IO)                                           : void {}
+   Io_Received (pHost: HOST, pIo: IO, bBinary: bool, nSize: i64)                 : void {}
+   Io_Failed   (pHost: HOST, pIo: IO)                                           : void {}
+   Io_Closed   (pHost: HOST, pIo: IO, wCode: i32, bClean: bool)                  : void {}
+   Io_Acked    (pHost: HOST, pIo: IO, qwParam: u64, nSize: i64)                  : void {}
 }
 
 // The one registered instance, held for the life of the module. Set from the
@@ -213,6 +219,11 @@ export enum eEVENT
    kEVENT_SOCKET_RECEIVED                                         = 4,
    kEVENT_SOCKET_FAILED                                           = 5,
    kEVENT_SOCKET_CLOSED                                           = 6,
+   kEVENT_IO_OPENED                                               = 7,
+   kEVENT_IO_RECEIVED                                             = 8,
+   kEVENT_IO_FAILED                                               = 9,
+   kEVENT_IO_CLOSED                                               = 10,
+   kEVENT_IO_ACKED                                                = 11,
 }
 
 export class EVENT
@@ -277,6 +288,11 @@ export function Event_Parse (nOffset: i32, nSize: i32) : EVENT
             else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECEIVED)   { eEvent = eEVENT.kEVENT_SOCKET_RECEIVED; }
             else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED)     { eEvent = eEVENT.kEVENT_SOCKET_FAILED; }
             else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED)     { eEvent = eEVENT.kEVENT_SOCKET_CLOSED; }
+            else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_IO_OPENED)         { eEvent = eEVENT.kEVENT_IO_OPENED; }
+            else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_IO_RECEIVED)       { eEvent = eEVENT.kEVENT_IO_RECEIVED; }
+            else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_IO_FAILED)         { eEvent = eEVENT.kEVENT_IO_FAILED; }
+            else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSED)         { eEvent = eEVENT.kEVENT_IO_CLOSED; }
+            else if (wMethod == kSNEEZE_ABI_METHOD_NETWORK_IO_ACKED)          { eEvent = eEVENT.kEVENT_IO_ACKED; }
 
             if (eEvent != eEVENT.kEVENT_UNKNOWN)
             {
@@ -356,6 +372,11 @@ export function Notify (nOffset: i32, nSize: i32) : i64
       else if (eEvent == eEVENT.kEVENT_SOCKET_RECEIVED) { pInstance.Socket_Received (pHost, new SOCKET (pEvent.Handle ()), pEvent.A () != 0, <i64>pEvent.B ()); }
       else if (eEvent == eEVENT.kEVENT_SOCKET_FAILED)   { pInstance.Socket_Failed   (pHost, new SOCKET (pEvent.Handle ())); }
       else if (eEvent == eEVENT.kEVENT_SOCKET_CLOSED)   { pInstance.Socket_Closed   (pHost, new SOCKET (pEvent.Handle ()), <i32>pEvent.A (), pEvent.B () != 0); }
+      else if (eEvent == eEVENT.kEVENT_IO_OPENED)       { pInstance.Io_Opened       (pHost, new IO (pEvent.Handle ())); }
+      else if (eEvent == eEVENT.kEVENT_IO_RECEIVED)     { pInstance.Io_Received     (pHost, new IO (pEvent.Handle ()), pEvent.A () != 0, <i64>pEvent.B ()); }
+      else if (eEvent == eEVENT.kEVENT_IO_FAILED)       { pInstance.Io_Failed       (pHost, new IO (pEvent.Handle ())); }
+      else if (eEvent == eEVENT.kEVENT_IO_CLOSED)       { pInstance.Io_Closed       (pHost, new IO (pEvent.Handle ()), <i32>pEvent.A (), pEvent.B () != 0); }
+      else if (eEvent == eEVENT.kEVENT_IO_ACKED)        { pInstance.Io_Acked        (pHost, new IO (pEvent.Handle ()), pEvent.A (), <i64>pEvent.B ()); }
    }
 
    return 0;

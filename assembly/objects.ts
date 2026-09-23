@@ -24,11 +24,12 @@ import { kSNEEZE_ABI_METHOD_FABRIC_NODE_MAP_SERVICE, kSNEEZE_ABI_METHOD_FABRIC_N
 import { kSNEEZE_ABI_METHOD_SERVICES_HAS, kSNEEZE_ABI_METHOD_SERVICES_GET } from "./abi";
 import { kSNEEZE_ABI_METHOD_NETWORK_REQUEST_OPEN, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_SET, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_TIMEOUT_SET, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SEND, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ABORT, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CLOSE, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATE, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_STATUS_TEXT, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_URL, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_GET, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_HEADER_ALL, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_BODY, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_SIZE, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_CONTENT_TYPE, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_ERROR, kSNEEZE_ABI_METHOD_NETWORK_REQUEST_IS_CACHED } from "./abi";
 import { kSNEEZE_ABI_METHOD_NETWORK_SOCKET_OPEN, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_TEXT, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_SEND_BINARY, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSE, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_STATE, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_BUFFERED, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_PROTOCOL, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_URL, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECV, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_ERROR, kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FREE } from "./abi";
+import { kSNEEZE_ABI_METHOD_NETWORK_IO_OPEN, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX, kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX, kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE, kSNEEZE_ABI_METHOD_NETWORK_IO_STATE, kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED, kSNEEZE_ABI_METHOD_NETWORK_IO_URL, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK, kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR, kSNEEZE_ABI_METHOD_NETWORK_IO_FREE } from "./abi";
 import { kSNEEZE_ABI_METHOD_NODE_POSITION, kSNEEZE_ABI_METHOD_NODE_ROTATION, kSNEEZE_ABI_METHOD_NODE_SCALE, kSNEEZE_ABI_METHOD_NODE_SCALE_AXES, kSNEEZE_ABI_METHOD_NODE_BOUND, kSNEEZE_ABI_METHOD_NODE_NAME, kSNEEZE_ABI_METHOD_NODE_RESOURCE, kSNEEZE_ABI_METHOD_NODE_PANEL } from "./abi";
 import { kSNEEZE_ABI_METHOD_CHRONO_TIME, kSNEEZE_ABI_METHOD_CHRONO_DATE } from "./abi";
 import { kSNEEZE_ABI_METHOD_PERFORMANCE_NOW } from "./abi";
 import { kSNEEZE_ABI_METHOD_TIMER_SET, kSNEEZE_ABI_METHOD_TIMER_CLEAR } from "./abi";
-import { eSNEEZE_ABI_SILO_SCOPE, eSNEEZE_ABI_TIMER_UNIT, eSNEEZE_ABI_REQUEST_VERB, eSNEEZE_ABI_REQUEST_STATE, eSNEEZE_ABI_SOCKET_STATE, Request_State_From_Value, Socket_State_From_Value } from "./abi";
+import { eSNEEZE_ABI_SILO_SCOPE, eSNEEZE_ABI_TIMER_UNIT, eSNEEZE_ABI_REQUEST_VERB, eSNEEZE_ABI_REQUEST_STATE, eSNEEZE_ABI_SOCKET_STATE, eSNEEZE_ABI_IO_STATE, Request_State_From_Value, Socket_State_From_Value, Io_State_From_Value } from "./abi";
 import { SNEEZE_OBJECTIX_CLASS, SNEEZE_OBJECTIX_INDEX, SNEEZE_OBJECTIX_ERROR } from "./abi";
 import { PACKET } from "./ffi";
 import { SNEEZE_ABI_MAPOBJECT } from "./mapobject";
@@ -769,6 +770,16 @@ export class NETWORK
 
       return new SOCKET (<u64>pPacket.Send ());
    }
+
+   Io_Open (sUrl: string) : IO
+   {
+      let pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_IO_OPEN);
+
+      pPacket.Write_Qword (this.m_twFabricIx);
+      pPacket.Write_Text  (sUrl);
+
+      return new IO (<u64>pPacket.Send ());
+   }
 }
 
 // ---------------------------------------------------------------------------
@@ -1103,6 +1114,148 @@ export class SOCKET
    }
 
    // The probe-then-reread string read, as REQUEST does it.
+   private Value_Get (wMethod: u16) : string
+   {
+      let sResult = "";
+      let aByte   = new StaticArray<u8> (256);
+      let nProbe  = this.Value_Into (wMethod, aByte);
+
+      if (nProbe > 0)
+      {
+         let nSizeNeeded = <i32>nProbe;
+         let bValid      = true;
+
+         if (nSizeNeeded > aByte.length)
+         {
+            aByte = new StaticArray<u8> (nSizeNeeded);
+            let nAgain = this.Value_Into (wMethod, aByte);
+
+            if (nAgain > 0) { nSizeNeeded = <i32>nAgain; }
+            else            { bValid      = false; }
+         }
+
+         if (bValid)
+         {
+            let nCount = nSizeNeeded < aByte.length ? nSizeNeeded : aByte.length;
+
+            sResult = String.UTF8.decodeUnsafe (changetype<usize> (aByte), <usize>nCount);
+         }
+      }
+
+      return sResult;
+   }
+}
+
+// ---------------------------------------------------------------------------
+// IO - one Socket.IO connection. The host runs official socket.io-client.
+// Emit is fire-and-forget; Emit_Ex requests an ack and echoes qwParam on
+// Io_Acked. Recv_Event then Recv drain the event queue; Recv_Ack drains the
+// ack queue. Close disconnects; Free retires the handle.
+// ---------------------------------------------------------------------------
+
+export class IO
+{
+   private m_twIoIx : u64;
+
+   constructor (twIoIx: u64)
+   {
+      this.m_twIoIx = twIoIx;
+   }
+
+   static New (twIoIx: u64) : IO { return new IO (twIoIx); }
+
+   Index   () : u64  { return this.m_twIoIx; }
+   IsValid () : bool { return this.m_twIoIx != 0; }
+
+   Emit_Text (sEvent: string, sText: string) : bool
+   {
+      let pBuffer = String.UTF8.encode (sText);
+
+      return this.Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT, sEvent, changetype<usize> (pBuffer), pBuffer.byteLength, false, 0);
+   }
+
+   Emit_Bytes (sEvent: string, aByte: Uint8Array) : bool
+   {
+      return this.Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY, sEvent, aByte.dataStart, aByte.length, false, 0);
+   }
+
+   Emit_Text_Ex (sEvent: string, sText: string, qwParam: u64) : bool
+   {
+      let pBuffer = String.UTF8.encode (sText);
+
+      return this.Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX, sEvent, changetype<usize> (pBuffer), pBuffer.byteLength, true, qwParam);
+   }
+
+   Emit_Bytes_Ex (sEvent: string, aByte: Uint8Array, qwParam: u64) : bool
+   {
+      return this.Issue (kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX, sEvent, aByte.dataStart, aByte.length, true, qwParam);
+   }
+
+   Close () : bool { return this.Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE) != 0; }
+   Free  () : bool { return this.Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_FREE) != 0; }
+
+   State () : eSNEEZE_ABI_IO_STATE
+   {
+      return Io_State_From_Value (this.Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_STATE));
+   }
+
+   Buffered   () : i64    { return this.Scalar (kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED); }
+   Url        () : string { return this.Value_Get (kSNEEZE_ABI_METHOD_NETWORK_IO_URL); }
+   Error      () : string { return this.Value_Get (kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR); }
+   Recv_Event () : string { return this.Value_Get (kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT); }
+
+   Recv_Text () : string
+   {
+      let aByte = this.Recv ();
+
+      return String.UTF8.decodeUnsafe (aByte.dataStart, <usize>aByte.length);
+   }
+
+   Recv_Ack_Text () : string
+   {
+      let aByte = this.Recv_Ack ();
+
+      return String.UTF8.decodeUnsafe (aByte.dataStart, <usize>aByte.length);
+   }
+
+   Recv     () : Uint8Array { return Block_Read (kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV,     this.m_twIoIx); }
+   Recv_Ack () : Uint8Array { return Block_Read (kSNEEZE_ABI_TYPE_NETWORK, kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK, this.m_twIoIx); }
+
+   private Scalar (wMethod: u16) : i64
+   {
+      let pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+
+      pPacket.Write_Qword (this.m_twIoIx);
+
+      return pPacket.Send ();
+   }
+
+   private Issue (wMethod: u16, sEvent: string, nOffset: usize, nLength: i32, bAck: bool, qwParam: u64) : bool
+   {
+      let pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+
+      pPacket.Write_Qword (this.m_twIoIx);
+      pPacket.Write_Text  (sEvent);
+      pPacket.Write_Bytes (nOffset, nLength);
+
+      if (bAck)
+      {
+         pPacket.Write_Qword (qwParam);
+      }
+
+      return pPacket.Send () != 0;
+   }
+
+   private Value_Into (wMethod: u16, aByte: StaticArray<u8>) : i64
+   {
+      let pPacket = new PACKET (kSNEEZE_ABI_TYPE_NETWORK, wMethod);
+
+      pPacket.Write_Qword (this.m_twIoIx);
+      pPacket.Write_Bytes (changetype<usize> (aByte), aByte.length);
+
+      return pPacket.Send ();
+   }
+
    private Value_Get (wMethod: u16) : string
    {
       let sResult = "";

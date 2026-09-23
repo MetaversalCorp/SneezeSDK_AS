@@ -94,6 +94,25 @@ export const kSNEEZE_ABI_METHOD_NETWORK_SOCKET_RECEIVED     : u16 = 41;
 export const kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FAILED       : u16 = 42;
 export const kSNEEZE_ABI_METHOD_NETWORK_SOCKET_CLOSED       : u16 = 43;
 export const kSNEEZE_ABI_METHOD_NETWORK_SOCKET_FREE         : u16 = 44;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_OPEN             : u16 = 60;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT        : u16 = 61;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY      : u16 = 62;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_TEXT_EX     : u16 = 63;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_EMIT_BINARY_EX   : u16 = 64;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSE            : u16 = 65;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_STATE            : u16 = 66;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_BUFFERED         : u16 = 67;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_URL              : u16 = 68;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_EVENT       : u16 = 69;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_RECV             : u16 = 70;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_RECV_ACK         : u16 = 71;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_ERROR            : u16 = 72;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_OPENED           : u16 = 73;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_RECEIVED         : u16 = 74;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_FAILED           : u16 = 75;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_CLOSED           : u16 = 76;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_ACKED            : u16 = 77;
+export const kSNEEZE_ABI_METHOD_NETWORK_IO_FREE             : u16 = 78;
 
 // VIEWPORT methods (not implemented yet host-side).
 export const kSNEEZE_ABI_METHOD_VIEWPORT_POSITION_GET       : u16 = 1;
@@ -226,6 +245,14 @@ export enum eSNEEZE_ABI_SOCKET_STATE
    kSNEEZE_ABI_SOCKET_STATE_CLOSED                                = 3,
 }
 
+export enum eSNEEZE_ABI_IO_STATE
+{
+   kSNEEZE_ABI_IO_STATE_CONNECTING                                = 0,
+   kSNEEZE_ABI_IO_STATE_OPEN                                      = 1,
+   kSNEEZE_ABI_IO_STATE_CLOSING                                   = 2,
+   kSNEEZE_ABI_IO_STATE_CLOSED                                    = 3,
+}
+
 // The host answers a state read with an i64, so each conversion clamps an
 // unexpected value onto the terminal state rather than inventing one: a request
 // we cannot account for is FAILED, and a socket we cannot account for is CLOSED.
@@ -248,6 +275,17 @@ export function Socket_State_From_Value (nValue: i64) : eSNEEZE_ABI_SOCKET_STATE
    if      (nValue == 0) { eState = eSNEEZE_ABI_SOCKET_STATE.kSNEEZE_ABI_SOCKET_STATE_CONNECTING; }
    else if (nValue == 1) { eState = eSNEEZE_ABI_SOCKET_STATE.kSNEEZE_ABI_SOCKET_STATE_OPEN; }
    else if (nValue == 2) { eState = eSNEEZE_ABI_SOCKET_STATE.kSNEEZE_ABI_SOCKET_STATE_CLOSING; }
+
+   return eState;
+}
+
+export function Io_State_From_Value (nValue: i64) : eSNEEZE_ABI_IO_STATE
+{
+   let eState = eSNEEZE_ABI_IO_STATE.kSNEEZE_ABI_IO_STATE_CLOSED;
+
+   if      (nValue == 0) { eState = eSNEEZE_ABI_IO_STATE.kSNEEZE_ABI_IO_STATE_CONNECTING; }
+   else if (nValue == 1) { eState = eSNEEZE_ABI_IO_STATE.kSNEEZE_ABI_IO_STATE_OPEN; }
+   else if (nValue == 2) { eState = eSNEEZE_ABI_IO_STATE.kSNEEZE_ABI_IO_STATE_CLOSING; }
 
    return eState;
 }
